@@ -21,39 +21,56 @@ type pokemonStore struct {
 	items map[string]Pokemon
 }
 
-var store = &pokemonStore{
-	items: map[string]Pokemon{
-		"bulbasaur": {
-			ID:     1,
-			Name:   "bulbasaur",
-			BaseXP: 64,
-			Type:   []string{"grass", "poison"},
-		},
-		"charmander": {
-			ID:     4,
-			Name:   "charmander",
-			BaseXP: 62,
-			Type:   []string{"fire"},
-		},
-		"squirtle": {
-			ID:     7,
-			Name:   "squirtle",
-			BaseXP: 63,
-			Type:   []string{"water"},
-		},
-	},
+type server struct {
+	store *pokemonStore
 }
 
-func main() {
+func newPokemonStore() *pokemonStore {
+	return &pokemonStore{
+		items: map[string]Pokemon{
+			"bulbasaur": {
+				ID:     1,
+				Name:   "bulbasaur",
+				BaseXP: 64,
+				Type:   []string{"grass", "poison"},
+			},
+			"charmander": {
+				ID:     4,
+				Name:   "charmander",
+				BaseXP: 62,
+				Type:   []string{"fire"},
+			},
+			"squirtle": {
+				ID:     7,
+				Name:   "squirtle",
+				BaseXP: 63,
+				Type:   []string{"water"},
+			},
+		},
+	}
+}
+
+// TODO: Split this into TWO functions:
+//  1. Rename this function header to `func (s *server) routes() http.Handler`
+//     and replace line 68 with `return mux`.
+//  2. Below it, add a new `func main()` with 2 lines:
+//     srv := &server{store: newPokemonStore()}
+//     _ = http.ListenAndServe(":8080", srv.routes())
+func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
-	mux.HandleFunc("GET /api/v1/pokemon", handleListPokemon)
-	mux.HandleFunc("GET /api/v1/pokemon/{name}", handleGetPokemon)
-	mux.HandleFunc("POST /api/v1/pokemon", handleCreatePokemon)
+	mux.HandleFunc("GET /api/v1/pokemon", s.handleListPokemon)
+	mux.HandleFunc("GET /api/v1/pokemon/{name}", s.handleGetPokemon)
+	mux.HandleFunc("POST /api/v1/pokemon", s.handleCreatePokemon)
 
-	_ = http.ListenAndServe(":8080", mux)
+	return mux
+}
+
+func main() {
+	srv := &server{store: newPokemonStore()}
+	_ = http.ListenAndServe(":8080", srv.routes())
 }
 
 func writeJSON(w http.ResponseWriter, status int, data any) {
@@ -62,12 +79,12 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 	_ = json.NewEncoder(w).Encode(data)
 }
 
-func handleGetPokemon(w http.ResponseWriter, r *http.Request) {
+func (s *server) handleGetPokemon(w http.ResponseWriter, r *http.Request) {
 	name := strings.ToLower(r.PathValue("name"))
 
-	store.mu.RLock()
-	pokemon, ok := store.items[name]
-	store.mu.RUnlock()
+	s.store.mu.RLock()
+	pokemon, ok := s.store.items[name]
+	s.store.mu.RUnlock()
 
 	if !ok {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "pokemon not found"})
@@ -76,7 +93,7 @@ func handleGetPokemon(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, pokemon)
 }
 
-func handleCreatePokemon(w http.ResponseWriter, r *http.Request) {
+func (s *server) handleCreatePokemon(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		ID     int      `json:"id"`
 		Name   string   `json:"name"`
@@ -102,29 +119,29 @@ func handleCreatePokemon(w http.ResponseWriter, r *http.Request) {
 		Type:   input.Type,
 	}
 
-	store.mu.Lock()
-	//mencegah duplikasi data pokemon
-	if _, exists := store.items[key]; exists {
-		store.mu.Unlock()
+	s.store.mu.Lock()
+	// Zidd: mencegah duplikasi data pokemon
+	if _, exists := s.store.items[key]; exists {
+		s.store.mu.Unlock()
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "pokemon already exists"})
 		return
 	}
 
-	store.items[key] = created
-	store.mu.Unlock()
+	s.store.items[key] = created
+	s.store.mu.Unlock()
 
 	writeJSON(w, http.StatusCreated, created)
 }
 
-func handleListPokemon(w http.ResponseWriter, r *http.Request) {
-	store.mu.RLock()
-	list := make([]Pokemon, 0, len(store.items))
-	for _, p := range store.items {
+func (s *server) handleListPokemon(w http.ResponseWriter, r *http.Request) {
+	s.store.mu.RLock()
+	list := make([]Pokemon, 0, len(s.store.items))
+	for _, p := range s.store.items {
 		list = append(list, p)
 	}
-	store.mu.RUnlock()
+	s.store.mu.RUnlock()
 
-	// Urut berdasarkan ID
+	// Zidd: Urut berdasarkan ID
 	slices.SortFunc(list, func(a, b Pokemon) int {
 		return cmp.Compare(a.ID, b.ID)
 	})
