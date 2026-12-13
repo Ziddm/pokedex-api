@@ -20,10 +20,10 @@
 - [x] `TestCreatePokemon` (table-driven: `201`, `400` bad JSON / missing name / invalid ID, `409` duplicate)
 - [x] `TestConcurrentCreateAndList` (`sync.WaitGroup` + goroutines verified with `go test -race`)
 
-## Phase 3: Full CRUD & Validation (0%)
-- [ ] Unique `ID` conflict check on `POST /api/v1/pokemon` (`409 Conflict`)
-- [ ] `PUT` / `PATCH /api/v1/pokemon/{name}` (update existing Pokémon)
-- [ ] `DELETE /api/v1/pokemon/{name}` (`204 No Content` / `404 Not Found`)
+## Phase 3: Full CRUD & Validation (~75%)
+- [x] Unique `ID` conflict check on `POST /api/v1/pokemon` (`409 Conflict`)
+- [x] `PUT` / `PATCH /api/v1/pokemon/{name}` (update existing Pokémon)
+- [x] `DELETE /api/v1/pokemon/{name}` (`204 No Content` / `404 Not Found`)
 - [ ] Unit tests covering update, delete, and duplicate ID conflict
 
 ## Phase 4: Storage Interface & PostgreSQL (0%)

@@ -176,3 +176,17 @@ go test -v ./...                      # run all unit tests verbosely
 CGO_ENABLED=1 go test -race -v ./...  # run unit tests with race detector
 CGO_ENABLED=1 go run -race .          # run HTTP server with race detector
 ```
+
+### `curl` Spells (Terminal HTTP Client)
+`curl` sends raw HTTP requests from the terminal—like a browser without a UI.
+```bash
+curl -i http://localhost:8080/api/v1/pokemon                    # GET (default method)
+curl -i -X POST http://localhost:8080/api/v1/pokemon \
+  -H "Content-Type: application/json" \
+  -d '{"id":25,"name":"Pikachu","base_xp":112,"types":["electric"]}'
+```
+- `-i` — include HTTP status line & headers in output
+- `-X <METHOD>` — set HTTP method (`POST`, `PUT`, `DELETE`)
+- `-H "<Key>: <Val>"` — send an HTTP header
+- `-d '<body>'` — send request body (`r.Body`)
+- `\` — split a long bash command across multiple lines

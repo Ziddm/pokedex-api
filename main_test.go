@@ -177,6 +177,14 @@ func TestCreatePokemon(t *testing.T) {
 			body:       `{"id":99,"name":"Bulbasaur","base_xp":64,"types":["grass"]}`,
 			wantStatus: http.StatusConflict,
 		},
+		// TODO (2): Tambahkan 1 baris test case baru di sini untuk "duplicate ID":
+		//   name: "duplicate ID", body pakai id 1 (sudah dipakai bulbasaur) tapi nama baru misal "mewtwo",
+		//   wantStatus: http.StatusConflict
+		{
+			name:       "duplicate ID",
+			body:       `{"id":1,"name":"mewtwo","base_xp":306,"types":["psychic"]}`,
+			wantStatus: http.StatusConflict,
+		},
 	}
 
 	for _, tc := range tests {

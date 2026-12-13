@@ -68,6 +68,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/pokemon", s.handleListPokemon)
 	mux.HandleFunc("GET /api/v1/pokemon/{name}", s.handleGetPokemon)
 	mux.HandleFunc("POST /api/v1/pokemon", s.handleCreatePokemon)
+	mux.HandleFunc("PUT /api/v1/pokemon/{name}", s.handleUpdatePokemon)
+	mux.HandleFunc("DELETE /api/v1/pokemon/{name}", s.handleDeletePokemon)
 
 	return mux
 }
@@ -140,6 +142,15 @@ func (s *server) handleCreatePokemon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Zidd: cek keunikan ID di dalam Lock() yang sama agar nama baru dengan ID yang sudah terpakai tetap ditolak (409 Conflict).
+	for _, existing := range s.store.items {
+		if existing.ID == created.ID {
+			s.store.mu.Unlock()
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "pokemon id already exists"})
+			return
+		}
+	}
+
 	s.store.items[key] = created
 	s.store.mu.Unlock()
 
@@ -162,4 +173,57 @@ func (s *server) handleListPokemon(w http.ResponseWriter, r *http.Request) {
 	})
 
 	writeJSON(w, http.StatusOK, list)
+}
+
+// Zidd: handleUpdatePokemon menangani PUT /api/v1/pokemon/{name} untuk memperbarui base_xp dan types Pokemon yang sudah ada (200, 400, atau 404).
+func (s *server) handleUpdatePokemon(w http.ResponseWriter, r *http.Request) {
+	name := strings.ToLower(r.PathValue("name"))
+
+	// Zidd: hanya base_xp dan types yang boleh di-update; ID & Name tetap immutable agar key map dan ID unik tidak rusak.
+	var input struct {
+		BaseXP int      `json:"base_xp"`
+		Type   []string `json:"types"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
+		return
+	}
+	if input.BaseXP < 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "base_xp must be non-negative"})
+		return
+	}
+
+	// Zidd: write Lock membungkus cek keberadaan + update; Unlock wajib dipanggil juga di jalur 404 agar tidak deadlock.
+	s.store.mu.Lock()
+	pokemon, ok := s.store.items[name]
+	if !ok {
+		s.store.mu.Unlock()
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "pokemon not found"})
+		return
+	}
+	pokemon.BaseXP = input.BaseXP
+	pokemon.Type = input.Type
+	s.store.items[name] = pokemon
+	s.store.mu.Unlock()
+
+	writeJSON(w, http.StatusOK, pokemon)
+}
+
+// Zidd: handleDeletePokemon menangani DELETE /api/v1/pokemon/{name} secara case-insensitive (204 No Content atau 404 Not Found).
+func (s *server) handleDeletePokemon(w http.ResponseWriter, r *http.Request) {
+	name := strings.ToLower(r.PathValue("name"))
+
+	// Zidd: write Lock membungkus cek keberadaan + delete(map, key); Unlock wajib di jalur 404 agar tidak deadlock.
+	s.store.mu.Lock()
+	if _, exists := s.store.items[name]; !exists {
+		s.store.mu.Unlock()
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "pokemon not found"})
+		return
+	}
+	delete(s.store.items, name)
+	s.store.mu.Unlock()
+
+	// Zidd: standar REST untuk DELETE sukses adalah 204 No Content (tanpa body JSON).
+	w.WriteHeader(http.StatusNoContent)
 }
