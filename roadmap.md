@@ -1,0 +1,52 @@
+# `pokedex-api` Roadmap
+
+**Overall Progress:** ~28% of full production-grade roadmap (Phases 1 & 2 complete!)
+
+---
+
+## Phase 1: Core API & Concurrency-Safe Store (100%)
+- [x] `Pokemon` model with JSON tags (`id`, `name`, `base_xp`, `types`)
+- [x] `GET /health` -> `200 OK` `{"status":"ok"}`
+- [x] `GET /api/v1/pokemon` -> `200 OK` sorted ascending by ID (`[]` when empty, never `null`)
+- [x] `GET /api/v1/pokemon/{name}` -> case-insensitive lookup (`200 OK` / `404 Not Found`)
+- [x] `POST /api/v1/pokemon` -> JSON validation (`400`), lowercase normalization, atomic duplicate name check (`409` / `201`)
+- [x] `sync.RWMutex` concurrency safety verified under `CGO_ENABLED=1 go run -race .`
+
+## Phase 2: Testable Architecture & Unit Tests (100%)
+- [x] Refactor global `store` into `server` struct + `newPokemonStore()` + `(s *server) routes() http.Handler`
+- [x] `TestHealth` (`200`)
+- [x] `TestListPokemon` (sorted order + empty `[]`)
+- [x] `TestGetPokemon` (table-driven: `200` lowercase, `200` mixed-case, `404`)
+- [x] `TestCreatePokemon` (table-driven: `201`, `400` bad JSON / missing name / invalid ID, `409` duplicate)
+- [x] `TestConcurrentCreateAndList` (`sync.WaitGroup` + goroutines verified with `go test -race`)
+
+## Phase 3: Full CRUD & Validation (0%)
+- [ ] Unique `ID` conflict check on `POST /api/v1/pokemon` (`409 Conflict`)
+- [ ] `PUT` / `PATCH /api/v1/pokemon/{name}` (update existing Pokémon)
+- [ ] `DELETE /api/v1/pokemon/{name}` (`204 No Content` / `404 Not Found`)
+- [ ] Unit tests covering update, delete, and duplicate ID conflict
+
+## Phase 4: Storage Interface & PostgreSQL (0%)
+- [ ] Define a `PokemonStore` interface to decouple HTTP handlers from storage internals
+- [ ] Split codebase cleanly (`main.go`, `handlers.go`, `store_memory.go`, `store_postgres.go`)
+- [ ] PostgreSQL schema + parameterized queries with `pgx/v5` and `context.Context`
+- [ ] Integration tests against PostgreSQL
+
+## Phase 5: Production Polish (0%)
+- [ ] Configuration via environment variables (`PORT`, `DATABASE_URL`)
+- [ ] Structured logging with standard library `log/slog`
+- [ ] Custom `http.Server` with `ReadTimeout` / `WriteTimeout` / `IdleTimeout`
+- [ ] Graceful shutdown with `signal.NotifyContext` + `srv.Shutdown(ctx)`
+
+## Phase 6: API Hardening, Auth & Middleware (0%)
+- [ ] HTTP middleware chain: request-ID, access logging, and panic recovery
+- [ ] Request body size limit (`http.MaxBytesReader`), CORS, and basic rate limiting
+- [ ] Pagination & filtering on `GET /api/v1/pokemon` (`?limit=20&offset=0`, `?type=fire`)
+- [ ] Auth middleware (API key or JWT) protecting write endpoints (`POST`, `PUT`/`PATCH`, `DELETE`)
+
+## Phase 7: Migrations, Observability, Docs & DevOps (0%)
+- [ ] Versioned database migrations (`goose` or `golang-migrate`)
+- [ ] Observability: `/metrics` (Prometheus) and OpenTelemetry tracing hooks
+- [ ] API contract documentation (`openapi.yaml` / OpenAPI 3 spec)
+- [ ] Multi-stage `Dockerfile` + `docker-compose.yml` (API + PostgreSQL)
+- [ ] GitHub Actions CI running `go test -race ./...` and `go vet ./...` on every push

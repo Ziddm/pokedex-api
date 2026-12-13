@@ -1,0 +1,178 @@
+# Go Spellbook — `pokedex-api`
+
+Quick-reference spellbook of Go packages, patterns, and gotchas learned while building `pokedex-api`.
+
+---
+
+## Standard Library Packages Used
+
+| Package | What it does | Where we use it |
+|---|---|---|
+| `cmp` | Generic ordered comparisons (`-1`, `0`, `+1`) for sorting. | `cmp.Compare(a.ID, b.ID)` |
+| `encoding/json` | Converts between Go values and JSON streams. | `json.NewEncoder(w).Encode(...)`, `json.NewDecoder(r.Body).Decode(...)` |
+| `net/http` | Built-in HTTP server, router (`ServeMux`), request/response types, and status codes. | `http.NewServeMux()`, `http.ListenAndServe`, `http.StatusOK` |
+| `net/http/httptest` | In-memory fake HTTP requests and response recorders for unit tests (no port needed). | `httptest.NewRequest(...)`, `httptest.NewRecorder()` |
+| `slices` | Generic helpers for working with slices (sorting, searching, cloning). | `slices.SortFunc(list, ...)` |
+| `strings` | String manipulation and readers. | `strings.ToLower`, `strings.TrimSpace`, `strings.NewReader` |
+| `sync` | Low-level concurrency primitives for safely sharing memory across goroutines. | `sync.RWMutex` (`RLock`/`Lock`) |
+| `testing` | Go's built-in unit testing framework. | `*testing.T`, `t.Run`, `t.Fatalf`, `t.Errorf` |
+
+---
+
+## Packages & Visibility
+
+### `package main` vs Library Packages
+`package main` compiles into a **runnable executable** (must define `func main()`). Every other package name (e.g. `http`, `store`) is a **library package** meant to be imported.
+- All `.go` files in the same folder must share the same package name (`main.go` + `main_test.go` both use `package main`).
+- Folders named `internal/` are special: only code inside your own module can import them.
+
+### Exported vs Unexported Names
+Go controls visibility with the first letter—no `public` or `private` keywords.
+```go
+type Pokemon struct{}      // Capitalized -> exported (public across packages)
+type pokemonStore struct{} // lowercase   -> unexported (private to this package)
+```
+
+---
+
+## Architecture & HTTP
+
+### Dependency Injection with Struct Methods
+Attach handlers to a `server` struct instead of reading a global `var store`, so `main()` and every unit test get an isolated store via a constructor.
+```go
+type server struct {
+	store *pokemonStore
+}
+
+func newPokemonStore() *pokemonStore { return &pokemonStore{items: map[string]Pokemon{}} }
+func (s *server) handleGetPokemon(w http.ResponseWriter, r *http.Request) { /* uses s.store */ }
+```
+
+### Extracting `routes() http.Handler`
+`http.ServeMux` implements `http.Handler` (`ServeHTTP(w, r)`). Returning it from `routes()` lets tests hit your real routes and `r.PathValue("name")` without starting `ListenAndServe`.
+```go
+func (s *server) routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/pokemon/{name}", s.handleGetPokemon)
+	return mux
+}
+```
+
+### Writing a JSON Response (`writeJSON`)
+Order matters—headers must be set **before** `WriteHeader`.
+```go
+w.Header().Set("Content-Type", "application/json")
+w.WriteHeader(status)
+_ = json.NewEncoder(w).Encode(data)
+```
+
+### Empty JSON Array `[]` vs `null`
+A `nil` slice encodes to `null`; an initialized length-0 slice encodes to `[]`.
+```go
+var bad []Pokemon                        // JSON -> null
+good := make([]Pokemon, 0, len(items))   // JSON -> [] (and pre-allocates capacity)
+```
+
+### Sorting Slices
+```go
+slices.SortFunc(list, func(a, b Pokemon) int {
+	return cmp.Compare(a.ID, b.ID)
+})
+```
+
+---
+
+## Concurrency
+
+### `sync.RWMutex` (Read vs Write Locks)
+Allows many concurrent readers (`RLock`) OR one exclusive writer (`Lock`).
+```go
+// Read path: copy data, then unlock BEFORE sorting or encoding JSON
+s.store.mu.RLock()
+p, ok := s.store.items[name]
+s.store.mu.RUnlock()
+
+// Write path: keep duplicate check + insert atomic under the SAME Lock
+s.store.mu.Lock()
+if _, exists := s.store.items[key]; exists {
+	s.store.mu.Unlock() // must unlock on EVERY return path!
+	return
+}
+s.store.items[key] = created
+s.store.mu.Unlock()
+```
+
+### Goroutines, `sync.WaitGroup`, `defer`, & Buffered Channels
+Used to spawn concurrent workers, wait until all finish, and collect results safely.
+```go
+var wg sync.WaitGroup
+results := make(chan int, workers) // buffered channel (thread-safe queue)
+
+for range workers {
+	wg.Add(1) // MUST be called BEFORE `go func()`, never inside it!
+	go func() {
+		defer wg.Done() // `defer` delays execution until the function exits (even on panic)
+		results <- 201
+	}()
+}
+
+wg.Wait()      // block until counter reaches 0
+close(results) // seal channel so `for code := range results` knows when to stop
+```
+
+### Zero Values & Multi-Variable Declaration
+Every Go type starts with a safe zero value (`0`, `""`, `false`), so `var created, conflicts int` initializes both to `0` immediately.
+
+---
+
+## Unit Testing
+
+### `httptest` (In-Memory `curl`)
+```go
+srv := &server{store: newPokemonStore()}
+req := httptest.NewRequest(http.MethodGet, "/health", nil)
+rec := httptest.NewRecorder()
+srv.routes().ServeHTTP(rec, req)
+```
+- **Gotcha:** `json.NewEncoder.Encode` adds a trailing `\n`, so use `strings.TrimSpace(rec.Body.String())` when comparing raw response strings like `"[]"`.
+
+### `t.Fatalf` vs `t.Errorf`
+- `t.Fatalf(...)` — fails and **stops** the test immediately (use when continuing would panic or make no sense, e.g. wrong status code, broken JSON decode, wrong slice length).
+- `t.Errorf(...)` — fails and **keeps running** (great inside loops so you see all mismatches at once).
+
+### Table-Driven Tests + `t.Run`
+Put scenarios in a slice of anonymous structs and loop over them as isolated subtests.
+```go
+tests := []struct {
+	name       string
+	path       string
+	wantStatus int
+}{
+	{name: "found", path: "/api/v1/pokemon/bulbasaur", wantStatus: http.StatusOK},
+	{name: "missing", path: "/api/v1/pokemon/mewtwo", wantStatus: http.StatusNotFound},
+}
+
+for _, tc := range tests {
+	t.Run(tc.name, func(t *testing.T) { /* fresh srv + request + assertions */ })
+}
+```
+
+---
+
+## When to Refactor
+No magic line-count rule—refactor when you hit one of these 4 signals:
+1. **Hard to test** (global state or routes trapped in `main()`).
+2. **Too much scrolling between unrelated code** (~300–500 lines).
+3. **Swapping implementations** (e.g. adding PostgreSQL behind a `Store` interface).
+4. **Rule of Three** (extract a helper on the 3rd copy-paste).
+
+---
+
+## CLI Spells (MSYS2 UCRT64)
+```bash
+gofmt -w .                            # auto-format all Go files
+go build .                            # compile check
+go test -v ./...                      # run all unit tests verbosely
+CGO_ENABLED=1 go test -race -v ./...  # run unit tests with race detector
+CGO_ENABLED=1 go run -race .          # run HTTP server with race detector
+```

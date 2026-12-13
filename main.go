@@ -9,6 +9,8 @@ import (
 	"sync"
 )
 
+// Zidd: Pokemon adalah model data utama yang merepresentasikan 1 data Pokemon.
+// Tag `json:"..."` menentukan nama field saat diubah ke/dari JSON (encoding/json).
 type Pokemon struct {
 	ID     int      `json:"id"`
 	Name   string   `json:"name"`
@@ -16,15 +18,21 @@ type Pokemon struct {
 	Type   []string `json:"types"`
 }
 
+// Zidd: pokemonStore adalah penyimpanan in-memory (map) yang aman untuk concurrency.
+// sync.RWMutex membolehkan banyak goroutine membaca bersamaan (RLock), tapi hanya 1 yang boleh menulis (Lock).
 type pokemonStore struct {
 	mu    sync.RWMutex
 	items map[string]Pokemon
 }
 
+// Zidd: server membungkus dependency aplikasi (store) sebagai struct (dependency injection ala Go).
+// Dengan receiver (s *server), handler memakai s.store bukan global variable, sehingga tiap unit test terisolasi.
 type server struct {
 	store *pokemonStore
 }
 
+// Zidd: newPokemonStore adalah constructor yang mengembalikan instance store baru berisi 3 starter pokemon.
+// Tiap pemanggilan menghasilkan map terpisah agar mutasi di satu test tidak mencemari test lain.
 func newPokemonStore() *pokemonStore {
 	return &pokemonStore{
 		items: map[string]Pokemon{
@@ -50,12 +58,8 @@ func newPokemonStore() *pokemonStore {
 	}
 }
 
-// TODO: Split this into TWO functions:
-//  1. Rename this function header to `func (s *server) routes() http.Handler`
-//     and replace line 68 with `return mux`.
-//  2. Below it, add a new `func main()` with 2 lines:
-//     srv := &server{store: newPokemonStore()}
-//     _ = http.ListenAndServe(":8080", srv.routes())
+// Zidd: routes mendaftarkan semua endpoint ke http.ServeMux dan mengembalikannya sebagai interface http.Handler.
+// Dipisah dari main() agar unit test bisa memanggil srv.routes().ServeHTTP(...) langsung tanpa membuka port :8080.
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
@@ -68,20 +72,26 @@ func (s *server) routes() http.Handler {
 	return mux
 }
 
+// Zidd: main adalah entrypoint aplikasi: membuat server dengan store baru lalu mendengarkan HTTP di :8080.
 func main() {
 	srv := &server{store: newPokemonStore()}
 	_ = http.ListenAndServe(":8080", srv.routes())
 }
 
+// Zidd: writeJSON adalah helper untuk mengirim response JSON yang konsisten.
+// Urutan penting: set Header dulu -> panggil WriteHeader(status) -> baru tulis body dengan json.NewEncoder.
 func writeJSON(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(data)
 }
 
+// Zidd: handleGetPokemon menangani GET /api/v1/pokemon/{name}.
+// Parameter path diambil lewat r.PathValue("name") lalu dinormalisasi ke lowercase agar lookup case-insensitive.
 func (s *server) handleGetPokemon(w http.ResponseWriter, r *http.Request) {
 	name := strings.ToLower(r.PathValue("name"))
 
+	// Zidd: RLock mengunci untuk baca paralel; langsung RUnlock sebelum menulis JSON agar tidak menahan writer.
 	s.store.mu.RLock()
 	pokemon, ok := s.store.items[name]
 	s.store.mu.RUnlock()
@@ -93,6 +103,8 @@ func (s *server) handleGetPokemon(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, pokemon)
 }
 
+// Zidd: handleCreatePokemon menangani POST /api/v1/pokemon.
+// Alur: decode JSON (400 jika rusak) -> validasi Name & ID (400 jika invalid) -> cek duplikat + simpan atomik (409 / 201).
 func (s *server) handleCreatePokemon(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		ID     int      `json:"id"`
@@ -119,8 +131,9 @@ func (s *server) handleCreatePokemon(w http.ResponseWriter, r *http.Request) {
 		Type:   input.Type,
 	}
 
+	// Zidd: Lock eksklusif membungkus cek duplikat DAN insert sekaligus agar 2 request paralel tidak lolos bersama (atomik).
+	// Pastikan Unlock dipanggil di setiap jalur return agar tidak terjadi deadlock.
 	s.store.mu.Lock()
-	// Zidd: mencegah duplikasi data pokemon
 	if _, exists := s.store.items[key]; exists {
 		s.store.mu.Unlock()
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "pokemon already exists"})
@@ -133,15 +146,17 @@ func (s *server) handleCreatePokemon(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, created)
 }
 
+// Zidd: handleListPokemon menangani GET /api/v1/pokemon dan mengembalikan seluruh Pokemon terurut ascending by ID.
 func (s *server) handleListPokemon(w http.ResponseWriter, r *http.Request) {
 	s.store.mu.RLock()
+	// Zidd: make([]Pokemon, 0, len) membuat slice kosong non-nil sehingga JSON-nya "[]" bukan "null", sekaligus pre-alokasi kapasitas.
 	list := make([]Pokemon, 0, len(s.store.items))
 	for _, p := range s.store.items {
 		list = append(list, p)
 	}
 	s.store.mu.RUnlock()
 
-	// Zidd: Urut berdasarkan ID
+	// Zidd: sorting dilakukan setelah RUnlock agar lock dipegang sesingkat mungkin; cmp.Compare membandingkan int secara aman.
 	slices.SortFunc(list, func(a, b Pokemon) int {
 		return cmp.Compare(a.ID, b.ID)
 	})
