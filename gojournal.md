@@ -85,7 +85,7 @@ slices.SortFunc(list, func(a, b Pokemon) int {
 ## Concurrency
 
 ### `sync.RWMutex` (Read vs Write Locks)
-Allows many concurrent readers (`RLock`) OR one exclusive writer (`Lock`).
+**Mutex** = *Mutual Exclusion* (only 1 writer at a time). Allows many concurrent readers (`RLock`/`RUnlock`) OR one exclusive writer (`Lock`/`Unlock` — no `WLock()`, so it matches `sync.Locker`).
 ```go
 // Read path: copy data, then unlock BEFORE sorting or encoding JSON
 s.store.mu.RLock()
@@ -122,6 +122,18 @@ close(results) // seal channel so `for code := range results` knows when to stop
 
 ### Zero Values & Multi-Variable Declaration
 Every Go type starts with a safe zero value (`0`, `""`, `false`), so `var created, conflicts int` initializes both to `0` immediately.
+
+### Deleting from Maps & `204 No Content`
+Use Go's built-in `delete(m, key)` to remove a map entry; REST `DELETE` returns `204 No Content` with no response body.
+```go
+delete(s.store.items, name)
+w.WriteHeader(http.StatusNoContent)
+```
+
+### Go Bracket Cheat Sheet (`()`, `{}`, `[]`)
+- **`()`** — function params, receivers, and function calls (`writeJSON(w, 200, p)`)
+- **`{}`** — code blocks (`if`, `for`, `func`) and struct/map/slice literals (`Pokemon{ID: 1}`)
+- **`[]`** — slices/arrays, indexing, and map key types (`[]string`, `items[name]`, `map[string]Pokemon`)
 
 ---
 
