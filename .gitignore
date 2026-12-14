@@ -1,0 +1,8 @@
+# Secrets & local environment
+.env
+
+# Compiled Go binaries
+pokedex-api
+*.exe
+*.test
+*.out

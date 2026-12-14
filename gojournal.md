@@ -179,6 +179,25 @@ for _, tc := range tests {
 }
 ```
 
+### Integration Tests (`t.Skip` & `t.Cleanup`)
+- `t.Skip("DATABASE_URL not set")` skips DB tests gracefully when Docker isn't running, so `go test ./...` always works offline.
+- `t.Cleanup(func() { ... })` automatically deletes test rows when the test finishes (even if it fails!).
+
+---
+
+## PostgreSQL & `pgx/v5`
+
+### `pgxpool.Pool` — 3 Query Methods (Kitchen Analogy)
+`*pgxpool.Pool` is a concurrency-safe connection pool (no Go mutex needed; Postgres handles concurrency).
+- **`s.pool.Query(ctx, sql, ...)`** — fetch **many** rows (`List`); always `defer rows.Close()` and check `rows.Err()`.
+- **`s.pool.QueryRow(ctx, sql, ...).Scan(...)`** — fetch **1** row (`Get`, `UPDATE ... RETURNING`); returns `pgx.ErrNoRows` if missing.
+- **`s.pool.Exec(ctx, sql, ...)`** — run write without returning rows (`INSERT`, `DELETE`); check `tag.RowsAffected() == 0` for `404`.
+
+### SQL Safety & Postgres Error Codes
+- **Parameterized queries (`$1`, `$2`, ...):** never build SQL with `fmt.Sprintf` — `$1` placeholders prevent **SQL injection**.
+- **`nil` slice -> `[]string{}`:** `pgx` sends a `nil` slice as SQL `NULL`, which fails `NOT NULL` columns (`types TEXT[] NOT NULL`).
+- **`errors.As(err, &pgErr)` + SQLSTATE `"23505"`:** `"23505"` is PostgreSQL's standard `unique_violation` code; check `pgErr.ConstraintName` (`pokemon_pkey` vs `pokemon_name_key`) to distinguish duplicate ID vs duplicate Name.
+
 ---
 
 ## When to Refactor
