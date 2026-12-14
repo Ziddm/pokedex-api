@@ -152,6 +152,12 @@ srv.routes().ServeHTTP(rec, req)
 - `t.Fatalf(...)` — fails and **stops** the test immediately (use when continuing would panic or make no sense, e.g. wrong status code, broken JSON decode, wrong slice length).
 - `t.Errorf(...)` — fails and **keeps running** (great inside loops so you see all mismatches at once).
 
+### `fmt` Format Verbs in Tests & Logs
+- `%d` — integer (`200`, `100`)
+- `%s` — raw string (`pikachu`)
+- `%q` — quoted string (`"pikachu"`, `""` — makes empty strings/spaces obvious!)
+- `%v` — default value for any type (`err`, structs, slices)
+
 ### Table-Driven Tests + `t.Run`
 Put scenarios in a slice of anonymous structs and loop over them as isolated subtests.
 ```go

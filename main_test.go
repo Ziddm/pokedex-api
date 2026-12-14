@@ -279,3 +279,98 @@ func TestConcurrentCreateAndList(t *testing.T) {
 		t.Fatalf("expected 1 created and %d conflicts, got %d created and %d conflicts", workers-1, created, conflicts)
 	}
 }
+
+// Zidd: TestUpdatePokemon menguji PUT /api/v1/pokemon/{name} untuk 200 OK (termasuk path mixed-case), 400 Bad Request, dan 404 Not Found.
+func TestUpdatePokemon(t *testing.T) {
+	tests := []struct {
+		name       string
+		path       string
+		body       string
+		wantStatus int
+		wantXP     int
+	}{
+		{
+			name:       "valid update mixed case",
+			path:       "/api/v1/pokemon/Bulbasaur",
+			body:       `{"base_xp":100,"types":["grass","poison","mega"]}`,
+			wantStatus: http.StatusOK,
+			wantXP:     100,
+		},
+		{
+			name:       "invalid JSON",
+			path:       "/api/v1/pokemon/bulbasaur",
+			body:       `{"base_xp":`,
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "negative base_xp",
+			path:       "/api/v1/pokemon/bulbasaur",
+			body:       `{"base_xp":-10,"types":["grass"]}`,
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "not found",
+			path:       "/api/v1/pokemon/mewtwo",
+			body:       `{"base_xp":300,"types":["psychic"]}`,
+			wantStatus: http.StatusNotFound,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := &server{store: newPokemonStore()}
+			req := httptest.NewRequest(http.MethodPut, tc.path, strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			srv.routes().ServeHTTP(rec, req)
+
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("expected status %d, got %d", tc.wantStatus, rec.Code)
+			}
+
+			if tc.wantStatus == http.StatusOK {
+				var got Pokemon
+				if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+					t.Fatalf("failed to decode pokemon: %v", err)
+				}
+				if got.BaseXP != tc.wantXP {
+					t.Errorf("expected base_xp %d, got %d", tc.wantXP, got.BaseXP)
+				}
+			}
+		})
+	}
+}
+
+// Zidd: TestDeletePokemon menguji DELETE /api/v1/pokemon/{name} untuk 204 No Content (dan memastikan GET setelahnya jadi 404) serta 404 jika tidak ditemukan.
+func TestDeletePokemon(t *testing.T) {
+	t.Run("delete existing pokemon", func(t *testing.T) {
+		srv := &server{store: newPokemonStore()}
+		handler := srv.routes()
+		req := httptest.NewRequest(http.MethodDelete, "/api/v1/pokemon/Charmander", nil)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("expected status 204, got %d", rec.Code)
+		}
+
+		// Zidd: kirim GET ke handler/store yang sama untuk membuktikan data benar-benar sudah terhapus (404).
+		req2 := httptest.NewRequest(http.MethodGet, "/api/v1/pokemon/charmander", nil)
+		rec2 := httptest.NewRecorder()
+		handler.ServeHTTP(rec2, req2)
+		if rec2.Code != http.StatusNotFound {
+			t.Fatalf("expected status 404 after delete, got %d", rec2.Code)
+		}
+	})
+
+	t.Run("delete not found", func(t *testing.T) {
+		srv := &server{store: newPokemonStore()}
+		req := httptest.NewRequest(http.MethodDelete, "/api/v1/pokemon/mewtwo", nil)
+		rec := httptest.NewRecorder()
+		srv.routes().ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("expected status 404, got %d", rec.Code)
+		}
+	})
+}
