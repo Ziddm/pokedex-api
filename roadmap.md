@@ -1,6 +1,6 @@
 # `pokedex-api` Roadmap
 
-**Overall Progress:** ~57% of full production-grade roadmap (Phases 1–4 complete!)
+**Overall Progress:** ~71% of full production-grade roadmap (Phases 1–5 complete!)
 
 ---
 
@@ -32,11 +32,11 @@
 - [x] PostgreSQL schema + parameterized queries with `pgx/v5` and `context.Context`
 - [x] Integration tests against PostgreSQL (`TestPostgresStoreCRUD`)
 
-## Phase 5: Production Polish (0%)
-- [ ] Configuration via environment variables (`PORT`, `DATABASE_URL`)
-- [ ] Structured logging with standard library `log/slog`
-- [ ] Custom `http.Server` with `ReadTimeout` / `WriteTimeout` / `IdleTimeout`
-- [ ] Graceful shutdown with `signal.NotifyContext` + `srv.Shutdown(ctx)`
+## Phase 5: Production Polish (100%)
+- [x] Configuration via environment variables (`PORT`, `DATABASE_URL`)
+- [x] Structured logging with standard library `log/slog`
+- [x] Custom `http.Server` with `ReadTimeout` / `WriteTimeout` / `IdleTimeout`
+- [x] Graceful shutdown with `signal.NotifyContext` + `srv.Shutdown(ctx)`
 
 ## Phase 6: API Hardening, Auth & Middleware (0%)
 - [ ] HTTP middleware chain: request-ID, access logging, and panic recovery

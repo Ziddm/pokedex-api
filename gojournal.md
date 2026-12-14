@@ -11,7 +11,9 @@ Quick-reference spellbook of Go packages, patterns, and gotchas learned while bu
 | `cmp` | Generic ordered comparisons (`-1`, `0`, `+1`) for sorting. | `cmp.Compare(a.ID, b.ID)` |
 | `context` | Carries request cancellation, timeouts, and deadlines across function/DB calls. | `r.Context()`, `List(ctx context.Context)` |
 | `encoding/json` | Converts between Go values and JSON streams. | `json.NewEncoder(w).Encode(...)`, `json.NewDecoder(r.Body).Decode(...)` |
-| `errors` | Creates sentinel errors (`errors.New`) and unwraps error chains (`errors.Is`). | `errNotFound`, `errors.Is(err, errNotFound)` |
+| `errors` | Creates sentinel errors (`errors.New`) and unwraps error chains (`errors.Is`, `errors.As`). | `errNotFound`, `errors.Is(err, errNotFound)` |
+| `log/slog` | Structured JSON/text logger built into Go stdlib. | `slog.New(slog.NewJSONHandler(os.Stdout, nil))` |
+| `os` / `os/signal` | Reads env vars (`os.Getenv`) and catches OS signals (`Ctrl+C` / `SIGTERM`). | `signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)` |
 | `net/http` | Built-in HTTP server, router (`ServeMux`), request/response types, and status codes. | `http.NewServeMux()`, `http.ListenAndServe`, `http.StatusOK` |
 | `net/http/httptest` | In-memory fake HTTP requests and response recorders for unit tests (no port needed). | `httptest.NewRequest(...)`, `httptest.NewRecorder()` |
 | `slices` | Generic helpers for working with slices (sorting, searching, cloning). | `slices.SortFunc(list, ...)` |
@@ -197,6 +199,10 @@ for _, tc := range tests {
 - **Parameterized queries (`$1`, `$2`, ...):** never build SQL with `fmt.Sprintf` — `$1` placeholders prevent **SQL injection**.
 - **`nil` slice -> `[]string{}`:** `pgx` sends a `nil` slice as SQL `NULL`, which fails `NOT NULL` columns (`types TEXT[] NOT NULL`).
 - **`errors.As(err, &pgErr)` + SQLSTATE `"23505"`:** `"23505"` is PostgreSQL's standard `unique_violation` code; check `pgErr.ConstraintName` (`pokemon_pkey` vs `pokemon_name_key`) to distinguish duplicate ID vs duplicate Name.
+
+### `http.Server` Timeouts & Graceful Shutdown
+Never use bare `http.ListenAndServe` in production (it has zero timeouts). Configure `&http.Server{ReadTimeout, WriteTimeout, IdleTimeout}`, run `ListenAndServe` in a goroutine (ignoring `http.ErrServerClosed`), wait on `<-ctx.Done()`, and call `httpSrv.Shutdown(shutdownCtx)` with a 10s deadline so in-flight requests finish cleanly.
+- **`.env` security rule:** Commit `.env.example` (placeholders), **git-ignore `.env`** so secrets never hit GitHub.
 
 ---
 
