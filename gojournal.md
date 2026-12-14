@@ -9,7 +9,9 @@ Quick-reference spellbook of Go packages, patterns, and gotchas learned while bu
 | Package | What it does | Where we use it |
 |---|---|---|
 | `cmp` | Generic ordered comparisons (`-1`, `0`, `+1`) for sorting. | `cmp.Compare(a.ID, b.ID)` |
+| `context` | Carries request cancellation, timeouts, and deadlines across function/DB calls. | `r.Context()`, `List(ctx context.Context)` |
 | `encoding/json` | Converts between Go values and JSON streams. | `json.NewEncoder(w).Encode(...)`, `json.NewDecoder(r.Body).Decode(...)` |
+| `errors` | Creates sentinel errors (`errors.New`) and unwraps error chains (`errors.Is`). | `errNotFound`, `errors.Is(err, errNotFound)` |
 | `net/http` | Built-in HTTP server, router (`ServeMux`), request/response types, and status codes. | `http.NewServeMux()`, `http.ListenAndServe`, `http.StatusOK` |
 | `net/http/httptest` | In-memory fake HTTP requests and response recorders for unit tests (no port needed). | `httptest.NewRequest(...)`, `httptest.NewRecorder()` |
 | `slices` | Generic helpers for working with slices (sorting, searching, cloning). | `slices.SortFunc(list, ...)` |
@@ -37,16 +39,16 @@ type pokemonStore struct{} // lowercase   -> unexported (private to this package
 
 ## Architecture & HTTP
 
-### Dependency Injection with Struct Methods
-Attach handlers to a `server` struct instead of reading a global `var store`, so `main()` and every unit test get an isolated store via a constructor.
+### Dependency Injection with Struct Methods & Interfaces
+Attach handlers to a `server` struct holding a **`PokemonStore` interface** (implicit interface = any type with those 5 methods satisfies it automatically).
 ```go
-type server struct {
-	store *pokemonStore
+type PokemonStore interface {
+	Get(ctx context.Context, name string) (Pokemon, error)
 }
-
-func newPokemonStore() *pokemonStore { return &pokemonStore{items: map[string]Pokemon{}} }
-func (s *server) handleGetPokemon(w http.ResponseWriter, r *http.Request) { /* uses s.store */ }
+var _ PokemonStore = (*pokemonStore)(nil) // compile-time check: guarantees *pokemonStore satisfies PokemonStore
 ```
+- **Sentinel errors + `errors.Is`:** define shared errors (`errNotFound = errors.New(...)`) and check with `errors.Is(err, errNotFound)` (works even when wrapped with `fmt.Errorf("%w", err)`).
+- **HTTP Status Families:** `2xx` = success (`200` OK, `201` Created, `204` No Content), `4xx` = client fault (`400` Bad Request, `404` Not Found, `409` Conflict), `5xx` = server fault (`500` Internal Server Error).
 
 ### Extracting `routes() http.Handler`
 `http.ServeMux` implements `http.Handler` (`ServeHTTP(w, r)`). Returning it from `routes()` lets tests hit your real routes and `r.PathValue("name")` without starting `ListenAndServe`.
@@ -86,6 +88,8 @@ slices.SortFunc(list, func(a, b Pokemon) int {
 
 ### `sync.RWMutex` (Read vs Write Locks)
 **Mutex** = *Mutual Exclusion* (only 1 writer at a time). Allows many concurrent readers (`RLock`/`RUnlock`) OR one exclusive writer (`Lock`/`Unlock` — no `WLock()`, so it matches `sync.Locker`).
+- **Glued `defer` rule:** in pure store methods (no slow HTTP I/O), put `defer s.mu.Unlock()` on the **exact next line** after `s.mu.Lock()` — and never call `Unlock()` a second time (double-unlock panics!).
+- **Exception (`List`):** manual `s.mu.RUnlock()` right before `slices.SortFunc` keeps sorting outside the lock.
 ```go
 // Read path: copy data, then unlock BEFORE sorting or encoding JSON
 s.store.mu.RLock()
@@ -131,8 +135,8 @@ w.WriteHeader(http.StatusNoContent)
 ```
 
 ### Go Bracket Cheat Sheet (`()`, `{}`, `[]`)
-- **`()`** — function params, receivers, and function calls (`writeJSON(w, 200, p)`)
-- **`{}`** — code blocks (`if`, `for`, `func`) and struct/map/slice literals (`Pokemon{ID: 1}`)
+- **`()`** — function params (`name Type`, e.g. `pokemon Pokemon`, or `_ context.Context` to ignore), receivers, and function calls (`writeJSON(w, 200, p)`)
+- **`{}`** — code blocks (`if`, `for`, `func`) and struct/map/slice literals (`Pokemon{ID: 1}`). *(Rule: `} else {` must stay on the same line, never on a new line—and early `return` usually removes the need for `else`!)*
 - **`[]`** — slices/arrays, indexing, and map key types (`[]string`, `items[name]`, `map[string]Pokemon`)
 
 ---

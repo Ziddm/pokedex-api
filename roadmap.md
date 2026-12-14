@@ -1,6 +1,6 @@
 # `pokedex-api` Roadmap
 
-**Overall Progress:** ~43% of full production-grade roadmap (Phases 1, 2 & 3 complete!)
+**Overall Progress:** ~50% of full production-grade roadmap (Phases 1–3 complete, Phase 4 halfway!)
 
 ---
 
@@ -26,9 +26,9 @@
 - [x] `DELETE /api/v1/pokemon/{name}` (`204 No Content` / `404 Not Found`)
 - [x] Unit tests covering update, delete, and duplicate ID conflict
 
-## Phase 4: Storage Interface & PostgreSQL (0%)
-- [ ] Define a `PokemonStore` interface to decouple HTTP handlers from storage internals
-- [ ] Split codebase cleanly (`main.go`, `handlers.go`, `store_memory.go`, `store_postgres.go`)
+## Phase 4: Storage Interface & PostgreSQL (50%)
+- [x] Define a `PokemonStore` interface to decouple HTTP handlers from storage internals
+- [x] Split codebase cleanly (`main.go`, `handlers.go`, `store.go`, `store_memory.go`)
 - [ ] PostgreSQL schema + parameterized queries with `pgx/v5` and `context.Context`
 - [ ] Integration tests against PostgreSQL
 
