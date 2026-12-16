@@ -19,7 +19,7 @@ Quick-reference spellbook of Go packages, patterns, and gotchas learned while bu
 | `net/http/httptest` | In-memory fake HTTP requests and response recorders for unit tests (no port needed). | `httptest.NewRequest(...)`, `httptest.NewRecorder()` |
 | `slices` | Generic helpers for working with slices (sorting, searching, cloning). | `slices.SortFunc(list, ...)` |
 | `strings` | String manipulation and readers. | `strings.ToLower`, `strings.TrimSpace`, `strings.NewReader` |
-| `sync` | Low-level concurrency primitives for safely sharing memory across goroutines. | `sync.RWMutex` (`RLock`/`Lock`) |
+| `sync` / `sync/atomic` | Concurrency primitives (`sync.RWMutex`, `sync.WaitGroup`) and lock-free counters (`atomic.Int64`). | `pokemonStore`, `appMetrics` |
 | `testing` | Go's built-in unit testing framework. | `*testing.T`, `t.Run`, `t.Fatalf`, `t.Errorf` |
 
 ---
@@ -214,6 +214,16 @@ Every Go middleware has the signature `func(next http.Handler) http.Handler` (re
 - **Rate Limiting:** unlock `mu.Unlock()` **manually before `next.ServeHTTP`** (never `defer` across slow downstream handlers!).
 - **Constant-Time Secret Compare (Anti Timing Attack):** always compare API keys/tokens with `subtle.ConstantTimeCompare([]byte(got), []byte(s.apiKey)) != 1` (not `==`, which exits early on the first wrong byte and leaks key characters via timing!).
 - **Query Params & Variable Shadowing:** use `r.URL.Query()` + `strconv.Atoi`; assign to a temp `value` inside `if` (`limit = value`) so `:=` doesn't shadow an outer variable—and never name a variable `string`!
+
+### Observability, Migrations, OpenAPI & DevOps (Phase 7)
+- **Lock-free metrics (`sync/atomic`):** `atomic.Int64` (`.Add(1)` / `.Load()`) is faster than a mutex for counters and 100% race-free; serve `/metrics` in Prometheus text format (`text/plain; version=0.0.4`).
+- **Versioned SQL migrations (`migrations/`):**
+  - Never edit old migration files once live—add numbered `00002_*.up.sql` (`ALTER TABLE ...`) + `.down.sql` (rollback) pairs.
+  - Prevents wiping production data when adding new columns, enables instant rollback, and keeps PC, laptop, and cloud DBs identical.
+  - **SQL gotcha:** unlike Go, SQL forbids a trailing comma on the last column inside `CREATE TABLE (...);`.
+- **OpenAPI 3.0 (`openapi.yaml`):** machine-readable "restaurant menu" documenting all endpoints, query/path params, schemas, and `X-API-Key` auth (YAML rules: 2 spaces, never Tabs, quote status codes like `"200"`).
+- **Multi-stage `Dockerfile` + Compose:** Stage 1 (`golang:alpine`) caches `go.mod`/`go.sum` and compiles a static Linux binary (`CGO_ENABLED=0`); Stage 2 (`alpine:3.21`) copies only the binary and runs as non-root `appuser` (~15 MB). Inside Docker Compose, the DB host is the service name (`postgres`), not `localhost`, and `depends_on: condition: service_healthy` waits for `pg_isready`.
+- **CI (`.github/workflows/ci.yml`):** runs `go vet ./...` and `go test -race -count=1 -v ./...` automatically on every push/PR (same YAML syntax works on GitHub Actions, local `act`, and Forgejo Actions!).
 
 ---
 

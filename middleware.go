@@ -1,3 +1,5 @@
+// Zidd: [FILE: middleware.go] Semua HTTP middleware ("pos pemeriksaan" sebelum request masuk ke handler):
+// panic recovery, X-Request-ID, structured access logging, body size limit, CORS, rate limiting per IP, dan API-key auth.
 package main
 
 import (
@@ -68,6 +70,7 @@ func (s *server) loggingMiddleware(next http.Handler) http.Handler {
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 
 		next.ServeHTTP(rec, r)
+		s.metrics.record(rec.status)
 
 		s.log().Info(
 			"http request",

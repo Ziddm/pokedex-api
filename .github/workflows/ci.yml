@@ -1,0 +1,29 @@
+# Zidd: [FILE: .github/workflows/ci.yml] GitHub Actions CI — robot otomatis di server GitHub yang jalan tiap kali kamu push/PR ke main.
+# Analogi: QC (Quality Control) otomatis di pabrik yang langsung mengecek `go vet` & `go test -race` setiap ada perubahan kode.
+
+name: CI
+
+# Zidd: Jalankan CI otomatis setiap ada push atau pull request ke branch main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test with race detector
+        run: go test -race -count=1 -v ./...

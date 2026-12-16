@@ -1,3 +1,4 @@
+# Zidd: [FILE: docker-compose.yml] Orkestrasi lokal untuk menjalankan PostgreSQL + Go API dalam 1 perintah (`docker compose up --build`).
 services:
   postgres:
     image: postgres:16-alpine
@@ -10,7 +11,27 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./migrations/00001_init_pokemon.up.sql:/docker-entrypoint-initdb.d/01_init_pokemon.sql:ro
+    # Zidd: healthcheck memastikan Postgres siap menerima koneksi sebelum service `api` dijalankan.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pokedex -d pokedex"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Zidd: service `api` build dari Dockerfile lokal; host DB memakai `postgres` (nama service di jaringan Docker), bukan localhost.
+  api:
+    build: .
+    container_name: pokedex-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "8080"
+      DATABASE_URL: postgres://pokedex:pokedex@postgres:5432/pokedex?sslmode=disable
+      API_KEY: ${API_KEY:-}
+    ports:
+      - "8080:8080"
 
 volumes:
   postgres_data:

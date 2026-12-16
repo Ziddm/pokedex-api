@@ -1,3 +1,5 @@
+// Zidd: [FILE: store_memory.go] Implementasi PokemonStore berbasis in-memory map + sync.RWMutex.
+// Dipakai saat unit test (cepat, tanpa DB) atau sebagai fallback lokal jika DATABASE_URL kosong.
 package main
 
 import (

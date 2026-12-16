@@ -1,3 +1,5 @@
+// Zidd: [FILE: main.go] Entrypoint aplikasi — inisialisasi logger (slog), baca env var (PORT, DATABASE_URL, API_KEY),
+// pilih storage (PostgreSQL atau in-memory), jalankan http.Server dengan timeouts, dan tangani graceful shutdown.
 package main
 
 import (

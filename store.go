@@ -1,3 +1,5 @@
+// Zidd: [FILE: store.go] Kontrak data & storage — mendefinisikan struct Pokemon, sentinel errors
+// (errNotFound, errAlreadyExists, errIDAlreadyExists), dan interface PokemonStore agar handler terpisah dari database.
 package main
 
 import (

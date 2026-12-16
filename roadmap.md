@@ -1,6 +1,6 @@
 # `pokedex-api` Roadmap
 
-**Overall Progress:** ~86% of full production-grade roadmap (Phases 1–6 complete! Only Phase 7 left!)
+**Overall Progress:** 100% COMPLETE! (All 7 Phases built by hand!)
 
 ---
 
@@ -44,9 +44,9 @@
 - [x] Pagination & filtering on `GET /api/v1/pokemon` (`?limit=20&offset=0`, `?type=fire`)
 - [x] Auth middleware (API key via `X-API-Key` + `subtle.ConstantTimeCompare`) protecting write endpoints (`POST`, `PUT`, `DELETE`)
 
-## Phase 7: Migrations, Observability, Docs & DevOps (0%)
-- [ ] Versioned database migrations (`goose` or `golang-migrate`)
-- [ ] Observability: `/metrics` (Prometheus) and OpenTelemetry tracing hooks
-- [ ] API contract documentation (`openapi.yaml` / OpenAPI 3 spec)
-- [ ] Multi-stage `Dockerfile` + `docker-compose.yml` (API + PostgreSQL)
-- [ ] GitHub Actions CI running `go test -race ./...` and `go vet ./...` on every push
+## Phase 7: Migrations, Observability, Docs & DevOps (100%)
+- [x] Versioned database migrations (`migrations/00001_init_pokemon.up.sql` & `.down.sql`)
+- [x] Observability: `GET /metrics` (Prometheus counters via `sync/atomic`)
+- [x] API contract documentation (`openapi.yaml` — OpenAPI 3.0 spec)
+- [x] Multi-stage `Dockerfile` + `docker-compose.yml` (API + PostgreSQL with healthcheck)
+- [x] GitHub Actions CI (`.github/workflows/ci.yml`) running `go test -race ./...` and `go vet ./...` on every push

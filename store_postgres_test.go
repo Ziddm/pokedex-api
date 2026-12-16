@@ -1,3 +1,4 @@
+// Zidd: [FILE: store_postgres_test.go] Integration test langsung terhadap PostgreSQL Docker (otomatis t.Skip jika DATABASE_URL kosong).
 package main
 
 import (

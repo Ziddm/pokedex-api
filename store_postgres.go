@@ -1,3 +1,5 @@
+// Zidd: [FILE: store_postgres.go] Implementasi PokemonStore berbasis PostgreSQL (pgx/v5 connection pool)
+// dengan parameterized queries ($1, $2, ...) anti SQL injection dan pemetaan error Postgres (23505, ErrNoRows).
 package main
 
 import (

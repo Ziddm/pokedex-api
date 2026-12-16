@@ -1,3 +1,5 @@
+// Zidd: [FILE: handlers.go] Lapisan HTTP — berisi struct server, pendaftaran routes + middleware chain,
+// helper writeJSON, dan 5 handler CRUD (List + filter/pagination, Get, Create, Update, Delete).
 package main
 
 import (
@@ -14,9 +16,10 @@ import (
 // Zidd: server membungkus dependency aplikasi sebagai interface PokemonStore dan logger (dependency injection ala Go).
 // Handler tidak tahu apakah di belakangnya in-memory map atau PostgreSQL — cukup panggil method kontrak PokemonStore.
 type server struct {
-	store  PokemonStore
-	logger *slog.Logger
-	apiKey string
+	store   PokemonStore
+	logger  *slog.Logger
+	apiKey  string
+	metrics appMetrics
 }
 
 // Zidd: Analogi restoran untuk alur net/http:
@@ -33,6 +36,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
+	mux.HandleFunc("GET /metrics", s.handleMetrics)
 	mux.HandleFunc("GET /api/v1/pokemon", s.handleListPokemon)
 	mux.HandleFunc("GET /api/v1/pokemon/{name}", s.handleGetPokemon)
 	// Zidd: endpoint tulis (POST/PUT/DELETE) dibungkus requireAPIKey dengan mux.Handle; endpoint baca (GET) tetap publik.

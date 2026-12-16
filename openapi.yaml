@@ -1,0 +1,143 @@
+# Zidd: [FILE: openapi.yaml] Kontrak API standar OpenAPI 3.0 ("buku menu" resmi restoran API kita).
+# Dasar sintaks YAML (JSON versi lebih rapi tanpa kurung kurawal):
+#   - `key: value`  = pasangan kunci-nilai (sama seperti field JSON)
+#   - `- item`      = elemen array / list (tanda strip + spasi)
+#   - Indentasi     = WAJIB pakai SPASI (2 spasi per tingkat), BUKAN Tab!
+
+# Zidd: Versi spesifikasi OpenAPI + sampul buku menu (judul, versi, deskripsi).
+openapi: 3.0.3
+info:
+  title: Pokédex API
+  version: 1.0.0
+  description: Idiomatic Go REST API for a Pokédex.
+
+# Zidd: Daftar alamat server (tanda `-` artinya list/array, bisa punya beberapa URL seperti local & production).
+servers:
+  - url: http://localhost:8080
+
+# Zidd: `components` = bagian "kamus reusable" (aturan auth & bentuk data yang bisa dipakai ulang di banyak endpoint).
+components:
+  # Zidd: `securitySchemes` = kartu akses VIP; di sini kita pakai header `X-API-Key` (cocok dengan requireAPIKey di middleware.go).
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
+  # Zidd: `schemas` = cetakan bentuk JSON (analogi: foto & komposisi menu, cocok dengan struct Pokemon di store.go).
+  schemas:
+    Pokemon:
+      type: object
+      required: [id, name, base_xp, types]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          example: 25
+        name:
+          type: string
+          example: pikachu
+        base_xp:
+          type: integer
+          minimum: 0
+          example: 112
+        types:
+          type: array
+          items:
+            type: string
+          example: [electric]
+
+# Zidd: `paths` = daftar semua halaman menu (URL endpoint -> HTTP method -> parameter -> kemungkinan status code).
+# Catatan YAML: status code ("200", "404") wajib diberi tanda kutip agar dibaca sebagai string, bukan angka.
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Service is healthy
+
+  /metrics:
+    get:
+      summary: Prometheus text metrics
+      responses:
+        "200":
+          description: Prometheus counter metrics
+
+  /api/v1/pokemon:
+    get:
+      summary: List Pokémon
+      # Zidd: `in: query` artinya parameter ada di belakang `?` pada URL, contoh: /api/v1/pokemon?type=fire&limit=2&offset=1
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Array of Pokémon
+        "400":
+          description: Invalid pagination parameter
+    post:
+      summary: Create Pokémon
+      # Zidd: `security: - ApiKeyAuth: []` menandakan endpoint ini wajib menyertakan kartu VIP `X-API-Key` (saat API_KEY aktif).
+      security:
+        - ApiKeyAuth: []
+      responses:
+        "201":
+          description: Created
+        "400":
+          description: Invalid JSON or validation error
+        "401":
+          description: Unauthorized
+        "409":
+          description: Duplicate name or ID
+
+  /api/v1/pokemon/{name}:
+    # Zidd: `parameters` diletakkan di level path agar otomatis dipakai bersama oleh get, put, dan delete tanpa ditulis 3 kali.
+    # `in: path` + `required: true` artinya `{name}` wajib ada langsung di dalam URL (misal /api/v1/pokemon/pikachu).
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Get Pokémon by name
+      responses:
+        "200":
+          description: Found
+        "404":
+          description: Not found
+    put:
+      summary: Update Pokémon
+      security:
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: Updated
+        "400":
+          description: Invalid JSON or negative base_xp
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+    delete:
+      summary: Delete Pokémon
+      security:
+        - ApiKeyAuth: []
+      responses:
+        "204":
+          description: Deleted (no content)
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
