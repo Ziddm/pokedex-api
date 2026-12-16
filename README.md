@@ -89,3 +89,9 @@ EOF
 
 source ~/.bashrc
 ```
+
+### Dual Push (Forgejo + GitHub)
+Push to local Forgejo first with `&&` so if Forgejo fails, GitHub isn't pushed either (keeps both remotes in sync):
+```bash
+git push forgejo main && git push origin main
+```
