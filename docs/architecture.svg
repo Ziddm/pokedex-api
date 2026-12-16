@@ -1,0 +1,211 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 790" width="1120" height="790" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <!-- Subtle ByteByteGo-style dot grid -->
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#CBD5E1" opacity="0.55" />
+    </pattern>
+    <!-- Arrowheads -->
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED" />
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488" />
+    </marker>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.08" />
+    </filter>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1120" height="790" rx="16" fill="#FAFAFB" />
+  <rect width="1120" height="790" rx="16" fill="url(#dots)" />
+
+  <!-- Title Banner -->
+  <text x="40" y="44" font-size="24" font-weight="800" fill="#0F172A">Pokédex API — System Architecture</text>
+  <text x="40" y="66" font-size="13" fill="#475569">Go Standard Library (net/http, slog, sync/atomic) · PostgreSQL (pgx/v5) · Multi-stage Docker · GitHub Actions CI</text>
+  <rect x="935" y="24" width="145" height="30" rx="15" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.5" />
+  <text x="1007" y="44" font-size="12" font-weight="700" fill="#1D4ED8" text-anchor="middle">github.com/Ziddm</text>
+
+  <!-- ================= CLIENT LAYER ================= -->
+  <g filter="url(#shadow)">
+    <rect x="40" y="96" width="230" height="84" rx="12" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2" />
+    <text x="155" y="122" font-size="15" font-weight="700" fill="#1E3A8A" text-anchor="middle">Clients</text>
+    <text x="155" y="143" font-size="12" fill="#1E40AF" text-anchor="middle">curl · Frontend · Postman</text>
+    <text x="155" y="162" font-size="11" fill="#3B82F6" text-anchor="middle">HTTP/JSON · X-API-Key · openapi.yaml</text>
+  </g>
+
+  <!-- Arrow: Client -> HTTP Server -->
+  <line x1="270" y1="138" x2="340" y2="138" stroke="#2563EB" stroke-width="2.5" marker-end="url(#arrow-blue)" />
+  <rect x="278" y="114" width="54" height="18" rx="9" fill="#2563EB" />
+  <text x="305" y="127" font-size="10" font-weight="700" fill="#FFFFFF" text-anchor="middle">:8080</text>
+
+  <!-- ================= MAIN GO API CONTAINER ================= -->
+  <rect x="348" y="88" width="732" height="445" rx="16" fill="#FFFFFF" fill-opacity="0.88" stroke="#64748B" stroke-width="2" stroke-dasharray="7 5" />
+  <rect x="364" y="76" width="275" height="24" rx="6" fill="#0F172A" />
+  <text x="501" y="92" font-size="11.5" font-weight="700" fill="#F8FAFC" text-anchor="middle">Go API Container (36.7 MB Alpine · non-root)</text>
+
+  <!-- Server Box (main.go) -->
+  <g filter="url(#shadow)">
+    <rect x="368" y="110" width="692" height="54" rx="10" fill="#F1F5F9" stroke="#475569" stroke-width="1.8" />
+    <text x="386" y="133" font-size="13.5" font-weight="700" fill="#0F172A">http.Server (main.go)</text>
+    <text x="386" y="152" font-size="11.5" fill="#475569">ReadTimeout: 5s · WriteTimeout: 10s · IdleTimeout: 60s · Graceful Shutdown (SIGTERM / 10s)</text>
+    <rect x="928" y="123" width="118" height="26" rx="6" fill="#E2E8F0" stroke="#64748B" stroke-width="1" />
+    <text x="987" y="140" font-size="11" font-weight="600" fill="#334155" text-anchor="middle">PORT / ENV Config</text>
+  </g>
+
+  <!-- Arrow: Server -> Middleware -->
+  <line x1="714" y1="164" x2="714" y2="188" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" />
+
+  <!-- ================= MIDDLEWARE PIPELINE ================= -->
+  <g filter="url(#shadow)">
+    <rect x="368" y="192" width="692" height="92" rx="12" fill="#FFFBEB" stroke="#F59E0B" stroke-width="2" />
+    <text x="386" y="213" font-size="13" font-weight="700" fill="#92400E">HTTP Middleware Pipeline (middleware.go)</text>
+
+    <!-- 6 Middleware Pills -->
+    <rect x="384" y="226" width="96" height="44" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5" />
+    <text x="432" y="245" font-size="11" font-weight="700" fill="#78350F" text-anchor="middle">1. Recover</text>
+    <text x="432" y="261" font-size="9.5" fill="#92400E" text-anchor="middle">defer recover()</text>
+
+    <line x1="480" y1="248" x2="496" y2="248" stroke="#B45309" stroke-width="1.8" marker-end="url(#arrow)" />
+
+    <rect x="498" y="226" width="102" height="44" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5" />
+    <text x="549" y="245" font-size="11" font-weight="700" fill="#78350F" text-anchor="middle">2. Request-ID</text>
+    <text x="549" y="261" font-size="9.5" fill="#92400E" text-anchor="middle">X-Request-ID</text>
+
+    <line x1="600" y1="248" x2="616" y2="248" stroke="#B45309" stroke-width="1.8" marker-end="url(#arrow)" />
+
+    <rect x="618" y="226" width="104" height="44" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5" />
+    <text x="670" y="245" font-size="11" font-weight="700" fill="#78350F" text-anchor="middle">3. Logging</text>
+    <text x="670" y="261" font-size="9.5" fill="#92400E" text-anchor="middle">slog + metrics</text>
+
+    <line x1="722" y1="248" x2="738" y2="248" stroke="#B45309" stroke-width="1.8" marker-end="url(#arrow)" />
+
+    <rect x="740" y="226" width="84" height="44" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5" />
+    <text x="782" y="245" font-size="11" font-weight="700" fill="#78350F" text-anchor="middle">4. CORS</text>
+    <text x="782" y="261" font-size="9.5" fill="#92400E" text-anchor="middle">OPTIONS 204</text>
+
+    <line x1="824" y1="248" x2="840" y2="248" stroke="#B45309" stroke-width="1.8" marker-end="url(#arrow)" />
+
+    <rect x="842" y="226" width="102" height="44" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5" />
+    <text x="893" y="245" font-size="11" font-weight="700" fill="#78350F" text-anchor="middle">5. Rate Limit</text>
+    <text x="893" y="261" font-size="9.5" fill="#92400E" text-anchor="middle">100 req/min/IP</text>
+
+    <line x1="944" y1="248" x2="960" y2="248" stroke="#B45309" stroke-width="1.8" marker-end="url(#arrow)" />
+
+    <rect x="962" y="226" width="84" height="44" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5" />
+    <text x="1004" y="245" font-size="11" font-weight="700" fill="#78350F" text-anchor="middle">6. Limit</text>
+    <text x="1004" y="261" font-size="9.5" fill="#92400E" text-anchor="middle">Max 1 MB</text>
+  </g>
+
+  <!-- Arrow: Middleware -> Router/Handlers -->
+  <line x1="714" y1="284" x2="714" y2="310" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" />
+
+  <!-- ================= ROUTER & HANDLERS ================= -->
+  <g filter="url(#shadow)">
+    <rect x="368" y="314" width="692" height="118" rx="12" fill="#F0FDF4" stroke="#16A34A" stroke-width="2" />
+    <text x="386" y="335" font-size="13" font-weight="700" fill="#14532D">http.ServeMux &amp; REST Handlers (handlers.go)</text>
+
+    <!-- Public Read Box -->
+    <rect x="386" y="348" width="318" height="72" rx="8" fill="#DCFCE7" stroke="#22C55E" stroke-width="1.5" />
+    <text x="400" y="366" font-size="11.5" font-weight="700" fill="#166534">Public Endpoints</text>
+    <text x="400" y="384" font-size="11" fill="#14532D">GET /health · GET /metrics (Prometheus)</text>
+    <text x="400" y="401" font-size="11" fill="#14532D">GET /api/v1/pokemon (?type=&amp;limit=&amp;offset=)</text>
+    <text x="400" y="415" font-size="10.5" fill="#15803D">GET /api/v1/pokemon/{name} (case-insensitive)</text>
+
+    <!-- Protected Write Box -->
+    <rect x="722" y="348" width="322" height="72" rx="8" fill="#FEE2E2" stroke="#EF4444" stroke-width="1.5" />
+    <text x="736" y="366" font-size="11.5" font-weight="700" fill="#991B1B">Protected Writes (requireAPIKey)</text>
+    <text x="736" y="384" font-size="10.5" fill="#B91C1C">X-API-Key · subtle.ConstantTimeCompare</text>
+    <text x="736" y="401" font-size="11" fill="#7F1D1D">POST /api/v1/pokemon (201 / 400 / 409)</text>
+    <text x="736" y="415" font-size="11" fill="#7F1D1D">PUT &amp; DELETE /api/v1/pokemon/{name} (200 / 204)</text>
+  </g>
+
+  <!-- Arrow: Handlers -> Storage Interface -->
+  <line x1="714" y1="432" x2="714" y2="454" stroke="#7C3AED" stroke-width="2.2" marker-end="url(#arrow-purple)" />
+
+  <!-- ================= STORAGE INTERFACE ================= -->
+  <g filter="url(#shadow)">
+    <rect x="430" y="458" width="568" height="60" rx="10" fill="#FAF5FF" stroke="#9333EA" stroke-width="2" />
+    <text x="714" y="481" font-size="13.5" font-weight="700" fill="#581C87" text-anchor="middle">PokemonStore Interface (store.go)</text>
+    <text x="714" y="502" font-size="11.5" fill="#6B21A8" text-anchor="middle">List · Get · Create · Update · Delete (ctx context.Context) · Sentinel Errors (errors.Is)</text>
+  </g>
+
+  <!-- ================= STORAGE BACKENDS (2 SWAPPABLE) ================= -->
+  <!-- Arrow Left: Interface -> Memory Store -->
+  <path d="M 580 518 L 580 572" stroke="#7C3AED" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arrow-purple)" />
+  <text x="568" y="553" font-size="10.5" font-weight="600" fill="#6D28D9" text-anchor="end">Dev / Unit Tests</text>
+
+  <!-- Arrow Right: Interface -> Postgres Store -->
+  <path d="M 850 518 L 850 572" stroke="#7C3AED" stroke-width="2.2" marker-end="url(#arrow-purple)" />
+  <text x="862" y="553" font-size="10.5" font-weight="600" fill="#6D28D9">DATABASE_URL set</text>
+
+  <!-- In-Memory Store Card -->
+  <g filter="url(#shadow)">
+    <rect x="368" y="576" width="310" height="92" rx="12" fill="#F8FAFC" stroke="#64748B" stroke-width="2" />
+    <text x="523" y="601" font-size="13.5" font-weight="700" fill="#1E293B" text-anchor="middle">In-Memory Store (store_memory.go)</text>
+    <text x="523" y="622" font-size="11.5" fill="#475569" text-anchor="middle">map[string]Pokemon + sync.RWMutex</text>
+    <text x="523" y="641" font-size="11" fill="#64748B" text-anchor="middle">Atomic check-and-insert · Zero DB required</text>
+    <text x="523" y="657" font-size="10.5" font-weight="600" fill="#0F766E" text-anchor="middle">Verified by go test -race (7 suites)</text>
+  </g>
+
+  <!-- Postgres Store + DB Cylinder -->
+  <g filter="url(#shadow)">
+    <rect x="706" y="576" width="374" height="92" rx="12" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" />
+    <text x="840" y="601" font-size="13.5" font-weight="700" fill="#312E81" text-anchor="middle">PostgreSQL Store (store_postgres.go)</text>
+    <text x="840" y="621" font-size="11.5" fill="#3730A3" text-anchor="middle">pgxpool.Pool · $1 Parameterized Queries</text>
+    <text x="840" y="639" font-size="11" fill="#4338CA" text-anchor="middle">SQLSTATE 23505 -> 409 · ErrNoRows -> 404</text>
+    <text x="840" y="656" font-size="10.5" font-weight="600" fill="#4F46E5" text-anchor="middle">migrations/00001_init_pokemon.{up,down}.sql</text>
+
+    <!-- Mini Database Cylinder Icon -->
+    <ellipse cx="1028" cy="603" rx="32" ry="10" fill="#C7D2FE" stroke="#4338CA" stroke-width="1.8" />
+    <path d="M 996 603 L 996 643 A 32 10 0 0 0 1060 643 L 1060 603" fill="#E0E7FF" stroke="#4338CA" stroke-width="1.8" />
+    <ellipse cx="1028" cy="603" rx="32" ry="10" fill="#C7D2FE" stroke="#4338CA" stroke-width="1.8" />
+    <text x="1028" y="630" font-size="10" font-weight="700" fill="#312E81" text-anchor="middle">PG 16</text>
+    <text x="1028" y="643" font-size="8.5" fill="#4338CA" text-anchor="middle">Alpine</text>
+  </g>
+
+  <!-- ================= LEFT SIDEBAR: OBSERVABILITY & DEVOPS ================= -->
+  <!-- Observability Card -->
+  <g filter="url(#shadow)">
+    <rect x="40" y="216" width="250" height="126" rx="12" fill="#F0FDFA" stroke="#0D9488" stroke-width="2" />
+    <text x="165" y="241" font-size="14" font-weight="700" fill="#134E4A" text-anchor="middle">Observability</text>
+    <text x="56" y="264" font-size="11.5" font-weight="600" fill="#0F766E">• log/slog JSON Logs</text>
+    <text x="66" y="280" font-size="10.5" fill="#115E59">method, path, status, ms, req_id</text>
+    <text x="56" y="302" font-size="11.5" font-weight="600" fill="#0F766E">• GET /metrics (metrics.go)</text>
+    <text x="66" y="318" font-size="10.5" fill="#115E59">sync/atomic Prometheus counters</text>
+  </g>
+  <line x1="368" y1="264" x2="292" y2="264" stroke="#0D9488" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arrow-teal)" />
+
+  <!-- CI/CD & Git Card -->
+  <g filter="url(#shadow)">
+    <rect x="40" y="370" width="250" height="162" rx="12" fill="#F8FAFC" stroke="#475569" stroke-width="2" />
+    <text x="165" y="395" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle">DevOps &amp; CI/CD</text>
+    <text x="56" y="420" font-size="11.5" font-weight="600" fill="#1E293B">• Docker Compose</text>
+    <text x="66" y="436" font-size="10.5" fill="#475569">Multi-stage build + PG healthcheck</text>
+    <text x="56" y="458" font-size="11.5" font-weight="600" fill="#1E293B">• GitHub Actions CI</text>
+    <text x="66" y="474" font-size="10.5" fill="#475569">go vet + go test -race on push/PR</text>
+    <text x="56" y="496" font-size="11.5" font-weight="600" fill="#1E293B">• Dual Git Remotes</text>
+    <text x="66" y="512" font-size="10.5" fill="#475569">GitHub (origin) + Local Forgejo</text>
+  </g>
+
+  <!-- Testing Card -->
+  <g filter="url(#shadow)">
+    <rect x="40" y="560" width="250" height="108" rx="12" fill="#FEFCE8" stroke="#CA8A04" stroke-width="2" />
+    <text x="165" y="585" font-size="14" font-weight="700" fill="#713F12" text-anchor="middle">Test Suite</text>
+    <text x="56" y="608" font-size="11.5" fill="#854D0E">• main_test.go (httptest + -race)</text>
+    <text x="56" y="627" font-size="11.5" fill="#854D0E">• Table-driven CRUD + 40-worker</text>
+    <text x="66" y="642" font-size="10.5" fill="#A16207">concurrent race stress test</text>
+    <text x="56" y="658" font-size="11.5" fill="#854D0E">• store_postgres_test.go (live DB)</text>
+  </g>
+
+  <!-- Footer -->
+  <rect x="40" y="704" width="1040" height="54" rx="10" fill="#0F172A" />
+  <text x="64" y="736" font-size="12.5" font-weight="600" fill="#F8FAFC">Request Lifecycle:</text>
+  <text x="192" y="736" font-size="12" fill="#94A3B8">Client  →  http.Server  →  6 Middlewares  →  ServeMux (+ X-API-Key)  →  Handler  →  PokemonStore  →  Postgres / Memory</text>
+</svg>
