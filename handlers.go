@@ -3,16 +3,30 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
 )
 
-// Zidd: server membungkus dependency aplikasi sebagai interface PokemonStore (dependency injection ala Go).
+// Zidd: server membungkus dependency aplikasi sebagai interface PokemonStore dan logger (dependency injection ala Go).
 // Handler tidak tahu apakah di belakangnya in-memory map atau PostgreSQL — cukup panggil method kontrak PokemonStore.
 type server struct {
-	store PokemonStore
+	store  PokemonStore
+	logger *slog.Logger
+	apiKey string
 }
 
-// Zidd: routes mendaftarkan semua endpoint ke http.ServeMux dan mengembalikannya sebagai interface http.Handler.
+// Zidd: Analogi restoran untuk alur net/http:
+//   - Request (*http.Request)         = kertas pesanan pelanggan
+//   - ResponseWriter                  = nampan kosong untuk menaruh status code + JSON balasan
+//   - Middleware (recover/id/logging) = resepsionis di pintu masuk (tiap pesanan lewat sini dulu)
+//   - ServeMux (router)               = kepala pelayan yang mengarahkan ke koki yang tepat
+//   - Handler (handleGetPokemon dll.) = koki spesialis yang memproses 1 request menjadi 1 response
+//
+// routes mendaftarkan semua endpoint ke http.ServeMux lalu membungkusnya dengan middleware chain.
 // Dipisah dari main() agar unit test bisa memanggil srv.routes().ServeHTTP(...) langsung tanpa membuka port :8080.
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
@@ -21,11 +35,21 @@ func (s *server) routes() http.Handler {
 	})
 	mux.HandleFunc("GET /api/v1/pokemon", s.handleListPokemon)
 	mux.HandleFunc("GET /api/v1/pokemon/{name}", s.handleGetPokemon)
-	mux.HandleFunc("POST /api/v1/pokemon", s.handleCreatePokemon)
-	mux.HandleFunc("PUT /api/v1/pokemon/{name}", s.handleUpdatePokemon)
-	mux.HandleFunc("DELETE /api/v1/pokemon/{name}", s.handleDeletePokemon)
+	// Zidd: endpoint tulis (POST/PUT/DELETE) dibungkus requireAPIKey dengan mux.Handle; endpoint baca (GET) tetap publik.
+	mux.Handle("POST /api/v1/pokemon", s.requireAPIKey(http.HandlerFunc(s.handleCreatePokemon)))
+	mux.Handle("PUT /api/v1/pokemon/{name}", s.requireAPIKey(http.HandlerFunc(s.handleUpdatePokemon)))
+	mux.Handle("DELETE /api/v1/pokemon/{name}", s.requireAPIKey(http.HandlerFunc(s.handleDeletePokemon)))
 
-	return mux
+	// Zidd: Urutan pembungkusan middleware (luar -> dalam):
+	// recover -> requestID -> logging -> cors -> rateLimit -> bodyLimit -> mux (handler).
+	var h http.Handler = mux
+	h = bodyLimitMiddleware(1<<20, h)
+	h = rateLimitMiddleware(100, time.Minute, h)
+	h = corsMiddleware(h)
+	h = s.loggingMiddleware(h)
+	h = requestIDMiddleware(h)
+	h = s.recoverMiddleware(h)
+	return h
 }
 
 // Zidd: writeJSON adalah helper untuk mengirim response JSON yang konsisten.
@@ -36,16 +60,59 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 	_ = json.NewEncoder(w).Encode(data)
 }
 
-// Zidd: handleListPokemon menangani GET /api/v1/pokemon.
+// Zidd: handleListPokemon menangani GET /api/v1/pokemon dengan dukungan query filter (?type=fire) dan pagination (?limit=2&offset=1).
 func (s *server) handleListPokemon(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	typeFilter := strings.ToLower(query.Get("type"))
+
+	// Zidd: gunakan variabel sementara `value` di dalam if agar tidak men-shadow `limit`/`offset` di luar if.
+	var limit int
+	if s := query.Get("limit"); s != "" {
+		value, err := strconv.Atoi(s)
+		if err != nil || value < 0 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "limit must be a non-negative integer"})
+			return
+		}
+		limit = value
+	}
+	var offset int
+	if s := query.Get("offset"); s != "" {
+		value, err := strconv.Atoi(s)
+		if err != nil || value < 0 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "offset must be a non-negative integer"})
+			return
+		}
+		offset = value
+	}
+
 	list, err := s.store.List(r.Context())
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to list pokemon"})
 		return
 	}
 
+	if typeFilter != "" {
+		filtered := make([]Pokemon, 0, len(list))
+		for _, pokemon := range list {
+			if slices.Contains(pokemon.Type, typeFilter) {
+				filtered = append(filtered, pokemon)
+			}
+		}
+		list = filtered
+	}
+
+	// Zidd: cek offset >= len(list) dulu agar slicing list[offset:] tidak pernah panic index out of range.
+	if offset >= len(list) {
+		list = []Pokemon{}
+	} else if offset > 0 {
+		list = list[offset:]
+	}
+
+	if limit > 0 && limit < len(list) {
+		list = list[:limit]
+	}
+
 	writeJSON(w, http.StatusOK, list)
-	_ = errors.Is
 }
 
 // Zidd: handleGetPokemon menangani GET /api/v1/pokemon/{name} (200, 404, atau 500).

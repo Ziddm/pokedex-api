@@ -52,7 +52,11 @@ func main() {
 		logger.Info("store initialized", "backend", "memory")
 	}
 
-	srv := &server{store: store}
+	srv := &server{
+		store:  store,
+		logger: logger,
+		apiKey: os.Getenv("API_KEY"),
+	}
 
 	// Zidd: custom http.Server dengan Read/Write/Idle timeout melindungi server dari koneksi lambat (Slowloris DoS).
 	httpSrv := &http.Server{

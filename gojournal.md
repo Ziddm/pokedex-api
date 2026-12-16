@@ -10,6 +10,7 @@ Quick-reference spellbook of Go packages, patterns, and gotchas learned while bu
 |---|---|---|
 | `cmp` | Generic ordered comparisons (`-1`, `0`, `+1`) for sorting. | `cmp.Compare(a.ID, b.ID)` |
 | `context` | Carries request cancellation, timeouts, and deadlines across function/DB calls. | `r.Context()`, `List(ctx context.Context)` |
+| `crypto/rand` / `crypto/subtle` | Cryptographic random bytes (`rand.Read`) & constant-time secret comparison (`ConstantTimeCompare`). | `X-Request-ID`, `requireAPIKey` |
 | `encoding/json` | Converts between Go values and JSON streams. | `json.NewEncoder(w).Encode(...)`, `json.NewDecoder(r.Body).Decode(...)` |
 | `errors` | Creates sentinel errors (`errors.New`) and unwraps error chains (`errors.Is`, `errors.As`). | `errNotFound`, `errors.Is(err, errNotFound)` |
 | `log/slog` | Structured JSON/text logger built into Go stdlib. | `slog.New(slog.NewJSONHandler(os.Stdout, nil))` |
@@ -203,6 +204,16 @@ for _, tc := range tests {
 ### `http.Server` Timeouts & Graceful Shutdown
 Never use bare `http.ListenAndServe` in production (it has zero timeouts). Configure `&http.Server{ReadTimeout, WriteTimeout, IdleTimeout}`, run `ListenAndServe` in a goroutine (ignoring `http.ErrServerClosed`), wait on `<-ctx.Done()`, and call `httpSrv.Shutdown(shutdownCtx)` with a 10s deadline so in-flight requests finish cleanly.
 - **`.env` security rule:** Commit `.env.example` (placeholders), **git-ignore `.env`** so secrets never hit GitHub.
+
+### HTTP Middleware & Security Hardening
+Every Go middleware has the signature `func(next http.Handler) http.Handler` (restaurant reception checkpoints before the router/handlers):
+- **Panic Recovery:** `recover()` **only** catches panics inside `defer func() { ... }()`.
+- **Struct Embedding (`statusRecorder`):** embed `http.ResponseWriter` and override `WriteHeader(code)` to capture status codes for access logs.
+- **Body Limit:** `r.Body = http.MaxBytesReader(w, r.Body, 1<<20)` blocks giant-body DoS attacks.
+- **CORS Preflight:** answer `http.MethodOptions` with `204 No Content` + `Access-Control-Allow-*` headers.
+- **Rate Limiting:** unlock `mu.Unlock()` **manually before `next.ServeHTTP`** (never `defer` across slow downstream handlers!).
+- **Constant-Time Secret Compare (Anti Timing Attack):** always compare API keys/tokens with `subtle.ConstantTimeCompare([]byte(got), []byte(s.apiKey)) != 1` (not `==`, which exits early on the first wrong byte and leaks key characters via timing!).
+- **Query Params & Variable Shadowing:** use `r.URL.Query()` + `strconv.Atoi`; assign to a temp `value` inside `if` (`limit = value`) so `:=` doesn't shadow an outer variable—and never name a variable `string`!
 
 ---
 

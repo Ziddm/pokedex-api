@@ -1,6 +1,6 @@
 # `pokedex-api` Roadmap
 
-**Overall Progress:** ~71% of full production-grade roadmap (Phases 1–5 complete!)
+**Overall Progress:** ~86% of full production-grade roadmap (Phases 1–6 complete! Only Phase 7 left!)
 
 ---
 
@@ -38,11 +38,11 @@
 - [x] Custom `http.Server` with `ReadTimeout` / `WriteTimeout` / `IdleTimeout`
 - [x] Graceful shutdown with `signal.NotifyContext` + `srv.Shutdown(ctx)`
 
-## Phase 6: API Hardening, Auth & Middleware (0%)
-- [ ] HTTP middleware chain: request-ID, access logging, and panic recovery
-- [ ] Request body size limit (`http.MaxBytesReader`), CORS, and basic rate limiting
-- [ ] Pagination & filtering on `GET /api/v1/pokemon` (`?limit=20&offset=0`, `?type=fire`)
-- [ ] Auth middleware (API key or JWT) protecting write endpoints (`POST`, `PUT`/`PATCH`, `DELETE`)
+## Phase 6: API Hardening, Auth & Middleware (100%)
+- [x] HTTP middleware chain: request-ID, access logging, and panic recovery
+- [x] Request body size limit (`http.MaxBytesReader`), CORS, and basic rate limiting
+- [x] Pagination & filtering on `GET /api/v1/pokemon` (`?limit=20&offset=0`, `?type=fire`)
+- [x] Auth middleware (API key via `X-API-Key` + `subtle.ConstantTimeCompare`) protecting write endpoints (`POST`, `PUT`, `DELETE`)
 
 ## Phase 7: Migrations, Observability, Docs & DevOps (0%)
 - [ ] Versioned database migrations (`goose` or `golang-migrate`)
